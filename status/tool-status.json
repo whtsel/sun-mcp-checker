@@ -1,0 +1,76 @@
+{
+  "checkedAt": "2026-12-19T01:56:31.722Z",
+  "platform": "win32-x64",
+  "rows": [
+    {
+      "id": "ffmpeg",
+      "version": "9.1",
+      "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+      "level": "Verified",
+      "detail": "Fixture task and output assertion passed."
+    },
+    {
+      "id": "git",
+      "version": "2.56.1.2",
+      "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
+      "level": "Verified",
+      "detail": "Fixture task and output assertion passed."
+    },
+    {
+      "id": "uv",
+      "version": "0.14.0",
+      "sha256": "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f",
+      "level": "Verified",
+      "detail": "Fixture task and output assertion passed."
+    },
+    {
+      "id": "imagemagick",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Portable Windows package requires a separately reviewed extraction path."
+    },
+    {
+      "id": "rea",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Register an existing installation in CLI tools. No automatic execution."
+    },
+    {
+      "id": "microsoft-learn",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Hosted service; connect in MCP. It does not run locally."
+    },
+    {
+      "id": "context7",
+      "version": "4.9.15",
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Local setup and credential requirements not yet verified."
+    },
+    {
+      "id": "filesystem",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Needs a separately approved local directory and scoped acceptance test."
+    },
+    {
+      "id": "playwright",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Needs a disposable browser profile and a local fixture test."
+    },
+    {
+      "id": "memory",
+      "version": null,
+      "sha256": null,
+      "level": "Listed",
+      "detail": "Needs a dedicated local memory file and persistence test."
+    }
+  ]
+}
