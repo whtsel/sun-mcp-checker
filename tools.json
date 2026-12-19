@@ -1,0 +1,12 @@
+[
+  {"id":"ffmpeg","name":"FFmpeg","kind":"cli","version":"9.1","source":"https://www.gyan.dev/ffmpeg/builds/","url":"https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip","sha256":"b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd","bytes":119467219,"format":"zip","entry":"ffmpeg-9.1-essentials_build/bin/ffmpeg.exe"},
+  {"id":"git","name":"Git for Windows (MinGit)","kind":"cli","version":"2.56.1.2","source":"https://gitforwindows.org/","url":"https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip","sha256":"e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28","bytes":52686313,"format":"zip","entry":"cmd/git.exe"},
+  {"id":"uv","name":"uv","kind":"cli","version":"0.14.0","source":"https://docs.astral.sh/uv/","url":"https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip","sha256":"4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f","bytes":15809813,"format":"zip","entry":"uv.exe"},
+  {"id":"imagemagick","name":"ImageMagick","kind":"cli","source":"https://imagemagick.org/download/","note":"Portable Windows package requires a separately reviewed extraction path."},
+  {"id":"rea","name":"REA","kind":"cli","source":"https://github.com/morluto/rea","note":"Register an existing installation in CLI tools. No automatic execution."},
+  {"id":"microsoft-learn","name":"Microsoft Learn","kind":"mcp","source":"https://learn.microsoft.com/en-us/training/support/mcp","note":"Hosted service; connect in MCP. It does not run locally."},
+  {"id":"context7","name":"Context7","kind":"mcp","version":"4.9.15","source":"https://github.com/upstash/context7","note":"Local setup and credential requirements not yet verified."},
+  {"id":"filesystem","name":"Filesystem MCP","kind":"mcp","source":"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem","note":"Needs a separately approved local directory and scoped acceptance test."},
+  {"id":"playwright","name":"Playwright MCP","kind":"mcp","source":"https://github.com/microsoft/playwright-mcp","note":"Needs a disposable browser profile and a local fixture test."},
+  {"id":"memory","name":"Memory MCP","kind":"mcp","source":"https://github.com/modelcontextprotocol/servers/tree/main/src/memory","note":"Needs a dedicated local memory file and persistence test."}
+]

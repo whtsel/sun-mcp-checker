@@ -1,0 +1,65 @@
+name: Verify Windows tools
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 06 * * *'
+permissions: {}
+concurrency: sun-windows-tools
+jobs:
+  exercise:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+      - run: node tool-check.mjs tool-status.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: tool-status
+          path: tool-status.json
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: exercise
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: main
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: tool-status
+          path: incoming
+      - name: Validate data and publish latest report
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('incoming/tool-status.json')
+          assert p.stat().st_size <= 16384
+          d = json.loads(p.read_text())
+          catalog = json.loads(pathlib.Path('tools.json').read_text())
+          assert d['platform'] == 'win32-x64'
+          assert [(r['id'], r['version'], r['sha256']) for r in d['rows']] == [(e['id'], e.get('version'), e.get('sha256')) for e in catalog]
+          assert all(r['level'] in ('Listed', 'Runs', 'Verified') and len(r['detail']) <= 150 for r in d['rows'])
+          for r in d['rows']:
+              assert r['level'] == 'Listed' or r['sha256']
+          target = pathlib.Path('status/tool-status.json')
+          target.parent.mkdir(exist_ok=True)
+          target.write_text(json.dumps(d, indent=2) + '\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- status/tool-status.json
+          git diff --cached --quiet || { git commit -m 'Update Windows tool checks'; git push; }
