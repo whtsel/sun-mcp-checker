@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-19T00:30:07.197420+00:00",
+  "servers": [
+    {
+      "name": "Microsoft Learn",
+      "endpoint": "https://learn.microsoft.com/api/mcp",
+      "transport": "streamable-http",
+      "phase": "tools_list",
+      "status": "tools_listed",
+      "protocol": "2025-11-25",
+      "tool_count_first_page": 3,
+      "server_version": "1.0.0"
+    },
+    {
+      "name": "Context7",
+      "registry_url": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.upstash%2Fcontext7/versions/4.9.15",
+      "version": "4.9.15",
+      "phase": "registry_lookup",
+      "status": "listed_only",
+      "runtime_test": "not_run",
+      "reason": "no_credentials_or_package_execution"
+    }
+  ]
+}

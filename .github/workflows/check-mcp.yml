@@ -1,0 +1,167 @@
+name: Check SUN MCP catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 06 * * *' # 06:17 UTC daily
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0 (Node 24)
+      - name: Check curated public MCP sources
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, urllib.error, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect())
+          limit = 1024 * 1024
+
+          def request(url, payload=None, headers=None, expected_id=None):
+              body = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(url, data=body, headers=headers or {})
+              with opener.open(req, timeout=10) as reply:
+                  session = reply.headers.get('Mcp-Session-Id')
+                  if expected_id is None and payload is not None:
+                      return None, session
+                  kind = reply.headers.get_content_type()
+                  if kind == 'application/json':
+                      data = reply.read(limit + 1)
+                      if len(data) > limit:
+                          raise ValueError('response_too_large')
+                      return json.loads(data), session
+                  if kind == 'text/event-stream' and expected_id is not None:
+                      total, event = 0, []
+                      while total < limit:
+                          line = reply.readline(limit - total + 1)
+                          if not line:
+                              break
+                          total += len(line)
+                          if total > limit:
+                              break
+                          if line.startswith(b'data:'):
+                              event.append(line[5:].lstrip().rstrip(b'\r\n'))
+                          elif not line.strip() and event:
+                              message = json.loads(b'\n'.join(event))
+                              if isinstance(message, dict) and message.get('id') == expected_id:
+                                  return message, session
+                              event.clear()
+                  raise ValueError('unexpected_response')
+
+          def result(message, expected_id):
+              if (not isinstance(message, dict) or message.get('jsonrpc') != '2.0'
+                  or message.get('id') != expected_id or 'error' in message
+                  or not isinstance(message.get('result'), dict)):
+                  raise ValueError('invalid_rpc_result')
+              return message['result']
+
+          def microsoft_learn(row):
+              url = 'https://learn.microsoft.com/api/mcp'
+              row.update(endpoint=url, transport='streamable-http', phase='initialize')
+              headers = {'Accept': 'application/json, text/event-stream', 'Content-Type': 'application/json'}
+              rpc = {'jsonrpc': '2.0'}
+              requested = '2025-11-25'
+              init, session = request(url, dict(rpc, id=1, method='initialize', params={
+                  'protocolVersion': requested, 'capabilities': {},
+                  'clientInfo': {'name': 'sun-mcp-checker', 'version': '1.0.0'},
+              }), headers, 1)
+              info = result(init, 1)
+              protocol = info.get('protocolVersion')
+              if protocol not in {requested, '2025-06-18', '2025-03-26'}:
+                  raise ValueError('unsupported_protocol')
+              headers['MCP-Protocol-Version'] = protocol
+              if session:
+                  headers['Mcp-Session-Id'] = session
+              row['phase'] = 'initialized_notification'
+              request(url, dict(rpc, method='notifications/initialized'), headers)
+              row['phase'] = 'tools_list'
+              listed, _ = request(url, dict(rpc, id=2, method='tools/list', params={}), headers, 2)
+              tools = result(listed, 2).get('tools')
+              if not isinstance(tools, list) or not tools or not all(
+                  isinstance(tool, dict) and isinstance(tool.get('name'), str) and tool['name']
+                  for tool in tools
+              ):
+                  raise ValueError('invalid_tool_list')
+              version = info.get('serverInfo', {}).get('version')
+              row.update(status='tools_listed', protocol=protocol, tool_count_first_page=len(tools),
+                         server_version=version if isinstance(version, str) and len(version) <= 80 else None)
+
+          def context7(row):
+              name, version = 'io.github.upstash/context7', '4.9.15'
+              url = 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.upstash%2Fcontext7/versions/4.9.15'
+              row.update(registry_url=url, version=version, phase='registry_lookup')
+              document, _ = request(url)
+              server = document['server']
+              if server.get('name') != name or server.get('version') != version:
+                  raise ValueError('registry_record_mismatch')
+              state = document['_meta']['io.modelcontextprotocol.registry/official']['status']
+              if state != 'active':
+                  row['status'] = 'registry_not_active'
+                  return
+              row.update(status='listed_only', runtime_test='not_run', reason='no_credentials_or_package_execution')
+
+          # Negative controls: a tool-list-shaped payload must not pass a mismatched ID or RPC error.
+          for invalid in ({'jsonrpc': '2.0', 'id': 1, 'result': {'tools': []}},
+                          {'jsonrpc': '2.0', 'id': 2, 'error': {}, 'result': {'tools': []}}):
+              try:
+                  result(invalid, 2)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError('negative control accepted')
+
+          rows = []
+          for label, check in [('Microsoft Learn', microsoft_learn), ('Context7', context7)]:
+              row = {'name': label}
+              try:
+                  check(row)
+              except urllib.error.HTTPError as error:
+                  row.update(status='authentication_required' if error.code in (401, 403) else 'check_failed',
+                             http_status=error.code)
+              except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                  row['status'] = 'check_failed'
+              rows.append(row)
+
+          report = {'checked_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'servers': rows}
+          with open('mcp-status.json', 'w', encoding='utf-8') as file:
+              json.dump(report, file, indent=2)
+              file.write('\n')
+          if os.environ.get('GITHUB_STEP_SUMMARY'):
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as file:
+                  file.write('### SUN MCP availability\n\n')
+                  for row in rows:
+                      file.write(f"- **{row['name']}**: `{row['status']}` ({row['phase']})\n")
+                  file.write('\nAvailability is not a safety review. No packages or tools were executed.\n')
+          print([(row['name'], row['status']) for row in rows])
+          PY
+      - name: Save catalog status
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (Node 24)
+        with:
+          name: mcp-status
+          path: mcp-status.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish latest status for SUN
+        shell: bash
+        run: |
+          mkdir -p status
+          cp mcp-status.json status/mcp-status.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/mcp-status.json
+          if git diff --cached --quiet; then
+            echo "MCP status unchanged"
+          else
+            git commit -m "Update MCP availability report"
+            git push
+          fi
